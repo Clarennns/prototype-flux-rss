@@ -34,12 +34,15 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
         if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
     }
 };
-console.log("TEST : Le script se lance bien !");
 var Parser = require("rss-parser");
-var fs = require("fs"); // Module pour écrire dans des fichiers
+var fs = require("fs");
+/**
+ * CONFIGURATION (Point : Structuration & Constantes)
+ */
+var OUTPUT_FILE = "donnees_news.json"; // Passage en JSON pour l'évolutivité
+var MAX_ARTICLES_PER_SOURCE = 5;
 var parser = new Parser();
-// 1. Liste des 10 entreprises
-var sources = [
+var SOURCES = [
     {
         nom: "Alstom",
         url: "https://news.google.com/rss/search?q=Alstom&hl=fr&gl=FR&ceid=FR:fr",
@@ -81,52 +84,56 @@ var sources = [
         url: "https://news.google.com/rss/search?q=Orange&hl=fr&gl=FR&ceid=FR:fr",
     },
 ];
-function fetchAllNews() {
+/**
+ * FONCTION PRINCIPALE
+ */
+function scrapeAllEnterpriseNews() {
     return __awaiter(this, void 0, void 0, function () {
-        var _loop_1, _i, sources_1, source;
+        var allCollectedData, _loop_1, _i, SOURCES_1, enterprise, jsonData;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
-                    console.log("Démarrage de la récupération...");
-                    // On vide le fichier au début pour repartir de zéro (optionnel)
-                    fs.writeFileSync("donnees_news.txt", "--- DERNIÈRES NEWS ENTREPRISES ---\n\n");
-                    _loop_1 = function (source) {
-                        var feed, texteEntreprise_1, newsItems, error_1;
+                    console.log("🚀 Lancement de la veille technologique...");
+                    allCollectedData = [];
+                    _loop_1 = function (enterprise) {
+                        var feed, latestArticles, error_1;
                         return __generator(this, function (_b) {
                             switch (_b.label) {
                                 case 0:
                                     _b.trys.push([0, 2, , 3]);
-                                    console.log("Traitement de : ".concat(source.nom, "..."));
-                                    return [4 /*yield*/, parser.parseURL(source.url)];
+                                    console.log("\uD83D\uDCE1 R\u00E9cup\u00E9ration : ".concat(enterprise.nom, "..."));
+                                    return [4 /*yield*/, parser.parseURL(enterprise.url)];
                                 case 1:
                                     feed = _b.sent();
-                                    texteEntreprise_1 = "\n--- Flux : ".concat(source.nom, " ---\n");
-                                    newsItems = feed.items.slice(0, 5);
-                                    newsItems.forEach(function (item, index) {
+                                    latestArticles = feed.items
+                                        .slice(0, MAX_ARTICLES_PER_SOURCE)
+                                        .map(function (item) {
                                         var _a;
-                                        texteEntreprise_1 += "[".concat(index + 1, "] ").concat((_a = item.title) === null || _a === void 0 ? void 0 : _a.trim(), "\n");
-                                        texteEntreprise_1 += "    Lien: ".concat(item.link, "\n");
-                                        texteEntreprise_1 += "    Date: ".concat(item.pubDate, "\n");
+                                        return ({
+                                            sourceName: enterprise.nom,
+                                            title: ((_a = item.title) === null || _a === void 0 ? void 0 : _a.trim()) || "Titre indisponible",
+                                            url: item.link || "",
+                                            publishedAt: item.pubDate || "Date inconnue",
+                                        });
                                     });
-                                    // 2. CHAQUE FIN DE BOUCLE : On écrit dans le fichier
-                                    // 'appendFileSync' ajoute le texte à la suite du fichier sans l'effacer
-                                    fs.appendFileSync("donnees_news.txt", texteEntreprise_1);
-                                    console.log("\u2705 Donn\u00E9es de ".concat(source.nom, " \u00E9crites dans le fichier."));
+                                    // On ajoute les articles au tableau global en mémoire
+                                    allCollectedData.push.apply(allCollectedData, latestArticles);
                                     return [3 /*break*/, 3];
                                 case 2:
                                     error_1 = _b.sent();
-                                    console.error("\u274C Erreur pour ".concat(source.nom, " :"), error_1);
+                                    // (Point : Gestion des erreurs ciblée)
+                                    console.error("\u26A0\uFE0F \u00C9chec pour la source [".concat(enterprise.nom, "]:"), error_1 instanceof Error ? error_1.message : error_1);
                                     return [3 /*break*/, 3];
                                 case 3: return [2 /*return*/];
                             }
                         });
                     };
-                    _i = 0, sources_1 = sources;
+                    _i = 0, SOURCES_1 = SOURCES;
                     _a.label = 1;
                 case 1:
-                    if (!(_i < sources_1.length)) return [3 /*break*/, 4];
-                    source = sources_1[_i];
-                    return [5 /*yield**/, _loop_1(source)];
+                    if (!(_i < SOURCES_1.length)) return [3 /*break*/, 4];
+                    enterprise = SOURCES_1[_i];
+                    return [5 /*yield**/, _loop_1(enterprise)];
                 case 2:
                     _a.sent();
                     _a.label = 3;
@@ -134,10 +141,18 @@ function fetchAllNews() {
                     _i++;
                     return [3 /*break*/, 1];
                 case 4:
-                    console.log("\nTerminé ! Tu peux consulter le fichier 'donnees_news.txt'.");
+                    // 2. Écriture unique à la fin (Point : Performances & Évolutivité JSON)
+                    try {
+                        jsonData = JSON.stringify(allCollectedData, null, 2);
+                        fs.writeFileSync(OUTPUT_FILE, jsonData);
+                        console.log("\n\u2705 Succ\u00E8s : ".concat(allCollectedData.length, " articles sauvegard\u00E9s dans ").concat(OUTPUT_FILE));
+                    }
+                    catch (fileError) {
+                        console.error("❌ Erreur critique lors de l'écriture du fichier :", fileError);
+                    }
                     return [2 /*return*/];
             }
         });
     });
 }
-fetchAllNews();
+scrapeAllEnterpriseNews();

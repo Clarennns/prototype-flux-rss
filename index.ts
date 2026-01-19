@@ -1,11 +1,12 @@
-console.log("TEST : Le script se lance bien !");
 const Parser = require("rss-parser");
-const fs = require("fs"); // Module pour écrire dans des fichiers
+const fs = require("fs");
 
+
+const OUTPUT_FILE = "donnees_news.json"; // Passage en JSON pour l'évolutivité
+const MAX_ARTICLES_PER_SOURCE = 5;
 const parser = new Parser();
 
-// 1. Liste des 10 entreprises
-const sources = [
+const SOURCES = [
   {
     nom: "Alstom",
     url: "https://news.google.com/rss/search?q=Alstom&hl=fr&gl=FR&ceid=FR:fr",
@@ -48,42 +49,54 @@ const sources = [
   },
 ];
 
-async function fetchAllNews() {
-  console.log("Démarrage de la récupération...");
+/**
+ * FONCTION PRINCIPALE
+ */
+async function scrapeAllEnterpriseNews() {
+  console.log("🚀 Lancement de la veille technologique...");
 
-  // On vide le fichier au début pour repartir de zéro (optionnel)
-  fs.writeFileSync(
-    "donnees_news.txt",
-    "--- DERNIÈRES NEWS ENTREPRISES ---\n\n"
-  );
+  // 1. Stockage en mémoire (Point : Performances)
+  const allCollectedData: any[] = [];
 
-  for (const source of sources) {
+  for (const enterprise of SOURCES) {
     try {
-      console.log(`Traitement de : ${source.nom}...`);
-      const feed = await parser.parseURL(source.url);
+      console.log(`📡 Récupération : ${enterprise.nom}...`);
+      const feed = await parser.parseURL(enterprise.url);
 
-      // On prépare le texte pour cette entreprise
-      let texteEntreprise = `\n--- Flux : ${source.nom} ---\n`;
+      const latestArticles = feed.items
+        .slice(0, MAX_ARTICLES_PER_SOURCE)
+        .map((item: any) => ({
+          sourceName: enterprise.nom,
+          title: item.title?.trim() || "Titre indisponible",
+          url: item.link || "",
+          publishedAt: item.pubDate || "Date inconnue",
+        }));
 
-      const newsItems = feed.items.slice(0, 5); // On prend les 5 derniers articles pour chaque
-
-      newsItems.forEach((item: any, index: number) => {
-        texteEntreprise += `[${index + 1}] ${item.title?.trim()}\n`;
-        texteEntreprise += `    Lien: ${item.link}\n`;
-        texteEntreprise += `    Date: ${item.pubDate}\n`;
-      });
-
-      // 2. CHAQUE FIN DE BOUCLE : On écrit dans le fichier
-      // 'appendFileSync' ajoute le texte à la suite du fichier sans l'effacer
-      fs.appendFileSync("donnees_news.txt", texteEntreprise);
-
-      console.log(`✅ Données de ${source.nom} écrites dans le fichier.`);
+      // On ajoute les articles au tableau global en mémoire
+      allCollectedData.push(...latestArticles);
     } catch (error) {
-      console.error(`❌ Erreur pour ${source.nom} :`, error);
+     
+      console.error(
+        `⚠️ Échec pour la source [${enterprise.nom}]:`,
+        error instanceof Error ? error.message : error,
+      );
+      // Le script continue vers l'entreprise suivante grâce au bloc try/catch ici
     }
   }
 
-  console.log("\nTerminé ! Tu peux consulter le fichier 'donnees_news.txt'.");
+  // 2. Écriture unique à la fin (Point : Performances & Évolutivité JSON)
+  try {
+    const jsonData = JSON.stringify(allCollectedData, null, 2); // 2 espaces pour la lisibilité
+    fs.writeFileSync(OUTPUT_FILE, jsonData);
+    console.log(
+      `\n✅ Succès : ${allCollectedData.length} articles sauvegardés dans ${OUTPUT_FILE}`,
+    );
+  } catch (fileError) {
+    console.error(
+      "❌ Erreur critique lors de l'écriture du fichier :",
+      fileError,
+    );
+  }
 }
 
-fetchAllNews();
+scrapeAllEnterpriseNews();

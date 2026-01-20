@@ -36,9 +36,6 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
 };
 var Parser = require("rss-parser");
 var fs = require("fs");
-/**
- * CONFIGURATION (Point : Structuration & Constantes)
- */
 var OUTPUT_FILE = "donnees_news.json"; // Passage en JSON pour l'évolutivité
 var MAX_ARTICLES_PER_SOURCE = 5;
 var parser = new Parser();
@@ -121,7 +118,6 @@ function scrapeAllEnterpriseNews() {
                                     return [3 /*break*/, 3];
                                 case 2:
                                     error_1 = _b.sent();
-                                    // (Point : Gestion des erreurs ciblée)
                                     console.error("\u26A0\uFE0F \u00C9chec pour la source [".concat(enterprise.nom, "]:"), error_1 instanceof Error ? error_1.message : error_1);
                                     return [3 /*break*/, 3];
                                 case 3: return [2 /*return*/];
